@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 use vllm_tokenizer::{KIMI_BPE_PATTERN, QWEN_BPE_PATTERN, TokenizerRegistry};
 
+use crate::multimodal::{self, MultimodalRegistry};
 use crate::parser::reasoning::{self, ReasoningParserRegistry};
 use crate::parser::tool::{self, ToolParserRegistry};
 use crate::parser::unified::{self, UnifiedParserRegistry};
@@ -124,12 +125,14 @@ pub struct ModelRegistry {
     pub tool_parsers: ToolParserRegistry,
     pub reasoning_parsers: ReasoningParserRegistry,
     pub unified_parsers: UnifiedParserRegistry,
+    pub multimodal: MultimodalRegistry,
 }
 
 impl ModelRegistry {
     /// The generic frontend with no model families: the HF renderer and the
     /// `hf` parser, which read the checkpoint's chat and response templates
-    /// (`auto` never selects the parser), and `cl100k_base` for tiktoken.
+    /// (`auto` never selects the parser), `cl100k_base` for tiktoken, and only
+    /// `llm-multimodal`'s own multimodal specs.
     #[expect(clippy::new_without_default)]
     pub fn new() -> Self {
         let mut unified_parsers = UnifiedParserRegistry::default();
@@ -140,6 +143,7 @@ impl ModelRegistry {
             tool_parsers: ToolParserRegistry::default(),
             reasoning_parsers: ReasoningParserRegistry::default(),
             unified_parsers,
+            multimodal: MultimodalRegistry::default(),
         }
     }
 
@@ -157,6 +161,7 @@ pub fn register_builtin_models(registry: &mut ModelRegistry) {
     tool::register_builtin(&mut registry.tool_parsers);
     reasoning::register_builtin(&mut registry.reasoning_parsers);
     unified::register_builtin(&mut registry.unified_parsers);
+    multimodal::register_builtin(&mut registry.multimodal);
 }
 
 /// Register the BPE patterns of the built-in models that ship bare `*.tiktoken`
