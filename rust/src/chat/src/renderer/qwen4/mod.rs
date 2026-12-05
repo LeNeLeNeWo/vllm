@@ -13,7 +13,7 @@ use serde_json::Value;
 use vllm_text::Prompt;
 use vllm_text::tokenizer::DynTokenizer;
 
-use super::{ChatRenderer, RenderedPrompt};
+use super::{ChatRenderer, CreateChatRenderer, RenderedPrompt, RendererContext};
 use crate::Result;
 use crate::request::ChatRequest;
 
@@ -30,6 +30,12 @@ impl Qwen4ChatRenderer {
             tokenizer,
             default_template_kwargs,
         }
+    }
+}
+
+impl CreateChatRenderer for Qwen4ChatRenderer {
+    fn create(ctx: RendererContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.tokenizer, ctx.default_chat_template_kwargs))
     }
 }
 

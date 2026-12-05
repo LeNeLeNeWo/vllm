@@ -18,7 +18,9 @@ use thiserror_ext::AsReport as _;
 use vllm_text::Prompt;
 use vllm_text::tokenizer::{AddedTokens, DynTokenizer, Tokenizer};
 
-use super::{ChatRenderer, RenderedPrompt, tool_call_arguments_or_empty};
+use super::{
+    ChatRenderer, CreateChatRenderer, RenderedPrompt, RendererContext, tool_call_arguments_or_empty,
+};
 use crate::error::{Error, Result, bail_chat_template_render, chat_template_render};
 use crate::reasoning::ReasoningControl;
 use crate::request::{ChatContent, ChatContentPart, ChatMessage, ChatRequest, ChatTool};
@@ -180,6 +182,12 @@ impl ErgoChatRenderer {
             out.control(control.reasoning_end);
         }
         Ok(out.ids)
+    }
+}
+
+impl CreateChatRenderer for ErgoChatRenderer {
+    fn create(ctx: RendererContext<'_>) -> Result<Self> {
+        Self::new(ctx.tokenizer, ctx.default_chat_template_kwargs)
     }
 }
 

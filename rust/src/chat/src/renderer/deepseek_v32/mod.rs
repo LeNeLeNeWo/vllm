@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use vllm_text::Prompt;
 
-use super::{ChatRenderer, RenderedPrompt};
+use super::{ChatRenderer, CreateChatRenderer, RenderedPrompt, RendererContext};
 use crate::Result;
 use crate::reasoning::ReasoningControl;
 use crate::request::ChatRequest;
@@ -25,6 +25,12 @@ impl DeepSeekV32ChatRenderer {
         Self {
             default_template_kwargs,
         }
+    }
+}
+
+impl CreateChatRenderer for DeepSeekV32ChatRenderer {
+    fn create(ctx: RendererContext<'_>) -> Result<Self> {
+        Ok(Self::new(ctx.default_chat_template_kwargs))
     }
 }
 

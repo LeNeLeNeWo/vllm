@@ -20,7 +20,7 @@ use vllm_text::tokenizer::DynTokenizer;
 use vllm_tokenizer::Tokenizer;
 
 use self::format::{DEFAULT_MODEL_IDENTITY, developer_text, system_text};
-use super::{ChatRenderer, RenderedPrompt};
+use super::{ChatRenderer, CreateChatRenderer, RenderedPrompt, RendererContext};
 use crate::AssistantMessageExt as _;
 use crate::EffortValue;
 use crate::error::{Error, Result, invalid_messages};
@@ -314,6 +314,12 @@ impl HarmonyChatRenderer {
                 Err(Error::UnsupportedChatRole { role: role.clone() })
             }
         }
+    }
+}
+
+impl CreateChatRenderer for HarmonyChatRenderer {
+    fn create(ctx: RendererContext<'_>) -> Result<Self> {
+        Self::new(ctx.tokenizer, ctx.default_chat_template_kwargs)
     }
 }
 
