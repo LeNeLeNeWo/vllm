@@ -14,7 +14,7 @@ use expect_test::expect;
 use serde_json::json;
 use tempfile::tempdir;
 use thiserror_ext::AsReport as _;
-use vllm_tokenizer::{KIMI_BPE_PATTERN, TiktokenOptions, TiktokenTokenizer, Tokenizer};
+use vllm_tokenizer::{TiktokenOptions, TiktokenTokenizer, Tokenizer};
 
 use super::{HfToken, ModelFileSources, ModelSource, ResolvedModelFiles, TokenizerSource};
 use crate::backend::hf::load_model_config;
@@ -872,6 +872,9 @@ async fn hub_requests_send_hf_token_over_the_environment_token() {
         ]
     );
 }
+
+/// Kimi BPE pattern from `moonshotai/Kimi-K2-Instruct/tokenization_kimi.py`.
+const KIMI_BPE_PATTERN: &str = r"[\p{Han}]+|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
 
 #[tokio::test]
 #[ignore = "too slow for CI and requires network access to Hugging Face"]

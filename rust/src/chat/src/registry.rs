@@ -6,13 +6,13 @@
 
 use std::collections::HashMap;
 
-use vllm_tokenizer::{KIMI_BPE_PATTERN, QWEN_BPE_PATTERN, TokenizerRegistry};
+use vllm_tokenizer::TokenizerRegistry;
 
-use crate::multimodal::{self, MultimodalRegistry};
-use crate::parser::reasoning::{self, ReasoningParserRegistry};
-use crate::parser::tool::{self, ToolParserRegistry};
+use crate::multimodal::MultimodalRegistry;
+use crate::parser::reasoning::ReasoningParserRegistry;
+use crate::parser::tool::ToolParserRegistry;
 use crate::parser::unified::{self, UnifiedParserRegistry};
-use crate::renderer::{self, RendererRegistry};
+use crate::renderer::RendererRegistry;
 
 /// Named implementations of one kind and the identity keys `auto` resolves
 /// through.
@@ -154,39 +154,30 @@ impl ModelRegistry {
     }
 }
 
-/// Register every model family built into `vllm-chat`.
-pub fn register_builtin_models(registry: &mut ModelRegistry) {
-    register_builtin_tokenizer(&mut registry.tokenizer);
-    renderer::register_builtin(&mut registry.renderers);
-    tool::register_builtin(&mut registry.tool_parsers);
-    reasoning::register_builtin(&mut registry.reasoning_parsers);
-    unified::register_builtin(&mut registry.unified_parsers);
-    multimodal::register_builtin(&mut registry.multimodal);
-}
-
-/// Register the BPE patterns of the built-in models that ship bare `*.tiktoken`
-/// files.
-fn register_builtin_tokenizer(registry: &mut TokenizerRegistry) {
-    // Kimi; `deepseek_v3` is the model type of a third-party Kimi repackaging.
-    for model_type in [
-        "kimi",
-        "kimi_k2",
-        "kimi_k25",
-        "kimi_k3",
-        "kimi_k31",
-        "deepseek_v3",
-    ] {
-        registry.set_tiktoken_pattern(model_type, KIMI_BPE_PATTERN);
-    }
-    registry.set_tiktoken_pattern("qwen4_moe", QWEN_BPE_PATTERN);
-}
-
-/// The registry with the built-in model families, for tests.
+/// A registered renderer that renders every request as an empty prompt, for
+/// tests that only need a renderer name.
 #[cfg(test)]
-pub(crate) fn builtin() -> ModelRegistry {
-    let mut registry = ModelRegistry::new();
-    registry.register(register_builtin_models);
-    registry
+struct TestChatRenderer;
+
+#[cfg(test)]
+impl crate::renderer::ChatRenderer for TestChatRenderer {
+    fn render(
+        &self,
+        _request: &crate::request::ChatRequest,
+    ) -> crate::Result<crate::renderer::RenderedPrompt> {
+        Ok(crate::renderer::RenderedPrompt {
+            prompt: vllm_text::Prompt::Text(String::new()),
+            media_order: None,
+            effective_template_kwargs: HashMap::new(),
+        })
+    }
+}
+
+#[cfg(test)]
+impl crate::renderer::CreateChatRenderer for TestChatRenderer {
+    fn create(_ctx: crate::renderer::RendererContext<'_>) -> crate::Result<Self> {
+        Ok(Self)
+    }
 }
 
 /// A registry with one renderer and one parser of each kind under names no
@@ -196,43 +187,24 @@ pub(crate) fn test_registry() -> ModelRegistry {
     let mut registry = ModelRegistry::new();
     registry
         .renderers
-        .register::<renderer::Qwen4ChatRenderer>("test_renderer")
+        .register::<TestChatRenderer>("test_renderer")
         .auto_by_model_type("test_model_type", "test_renderer");
     registry
         .tool_parsers
-        .register::<tool::HermesToolParser>("test_tool")
+        .register::<vllm_parser::tool::HermesToolParser>("test_tool")
         .alias("test_tool_alias", "test_tool");
     registry
         .reasoning_parsers
-        .register::<reasoning::Qwen3ReasoningParser>("test_reasoning");
+        .register::<vllm_parser::reasoning::Qwen3ReasoningParser>("test_reasoning");
     registry
         .unified_parsers
-        .register::<unified::Gemma4UnifiedParser>("test_unified");
+        .register::<vllm_parser::unified::Gemma4UnifiedParser>("test_unified");
     registry
 }
 
 #[cfg(test)]
 mod tests {
-    use vllm_tokenizer::{CL100K_BASE_PATTERN, KIMI_BPE_PATTERN, QWEN_BPE_PATTERN};
-
-    use super::{Registry, builtin};
-
-    #[test]
-    fn builtin_tiktoken_patterns() {
-        let registry = builtin().tokenizer;
-        for model_type in ["kimi_k25", "kimi_k3", "kimi_k31", "deepseek_v3"] {
-            assert_eq!(
-                registry.tiktoken_pattern(Some(model_type)),
-                KIMI_BPE_PATTERN,
-                "{model_type}"
-            );
-        }
-        assert_eq!(
-            registry.tiktoken_pattern(Some("qwen4_moe")),
-            QWEN_BPE_PATTERN
-        );
-        assert_eq!(registry.tiktoken_pattern(Some("gpt2")), CL100K_BASE_PATTERN);
-    }
+    use super::Registry;
 
     #[test]
     fn auto_prefers_model_type_over_model_id() {

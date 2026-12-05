@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use serde::de::DeserializeOwned;
-
 pub use json5::Error as CheckpointJsonError;
+use serde::de::DeserializeOwned;
 
 /// Parse a JSON file shipped with a model checkpoint, such as `config.json`,
 /// `tokenizer_config.json`, a processor config, or `chat_template.json`.

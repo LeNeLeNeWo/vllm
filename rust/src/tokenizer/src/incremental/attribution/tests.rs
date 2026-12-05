@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
 use super::*;
-use crate::{AddedTokens, Result, Tokenizer, test_utils::TestTokenizer};
+use crate::test_utils::TestTokenizer;
+use crate::{AddedTokens, Result, Tokenizer};
 
 const SPECIAL_TOKEN_ID: u32 = 0x100;
 

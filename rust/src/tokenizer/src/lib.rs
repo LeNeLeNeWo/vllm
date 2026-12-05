@@ -24,9 +24,7 @@ pub use hf::HuggingFaceTokenizer;
 pub use incremental::{DecodedText, IncrementalDecoder, TokenAnchor, TokenAttribution};
 pub use registry::TokenizerRegistry;
 pub use tekken::TekkenTokenizer;
-pub use tiktoken::{
-    CL100K_BASE_PATTERN, KIMI_BPE_PATTERN, QWEN_BPE_PATTERN, TiktokenOptions, TiktokenTokenizer,
-};
+pub use tiktoken::{CL100K_BASE_PATTERN, TiktokenOptions, TiktokenTokenizer};
 pub use unavailable::UnavailableTokenizer;
 
 /// Which added-vocabulary entries an encode call matches in its input.

@@ -16,7 +16,7 @@ use tokio::sync::Semaphore;
 
 use vllm_chat::{
     ChatContent, ChatContentPart, ChatLlm, ChatMessage, ChatRequest, LoadModelBackendsOptions,
-    ModelRegistry, load_model_backends, register_builtin_models,
+    ModelRegistry, load_model_backends,
 };
 use vllm_engine_core_client::{EngineCoreClient, EngineCoreClientConfig, TransportMode};
 use vllm_llm::EngineCoreLlm;
@@ -202,7 +202,7 @@ async fn run_mm_processor_with_engine(
 
     // Frontend backends: model configs + multimodal processor metadata.
     let mut registry = ModelRegistry::new();
-    registry.register(register_builtin_models);
+    registry.register(vllm_models::register);
     let backends = load_model_backends(
         &args.model,
         LoadModelBackendsOptions {
