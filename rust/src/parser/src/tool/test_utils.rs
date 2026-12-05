@@ -95,14 +95,6 @@ pub fn test_tools() -> Vec<Tool> {
     ]
 }
 
-/// Construct `P` as a trait object, for tables of parser types.
-#[cfg(test)]
-pub fn create_boxed<P: CreateToolParser>(
-    ctx: ToolParserContext<'_>,
-) -> super::Result<Box<dyn ToolParser>> {
-    Ok(Box::new(P::create(ctx)?))
-}
-
 /// A tokenizer for parsers that do not resolve any tokens.
 pub fn test_tokenizer() -> DynTokenizer {
     Arc::new(TestTokenizer::new())

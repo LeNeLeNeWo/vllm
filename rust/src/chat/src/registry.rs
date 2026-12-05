@@ -390,6 +390,79 @@ impl crate::renderer::CreateChatRenderer for TestChatRenderer {
     }
 }
 
+/// A parser of every kind that does nothing, for tests that select parsers by
+/// name without parsing.
+#[cfg(test)]
+struct TestParser;
+
+#[cfg(test)]
+impl vllm_parser::tool::ToolParser for TestParser {
+    fn parse_into(
+        &mut self,
+        _chunk: vllm_tokenizer::DecodedText,
+        _output: &mut vllm_parser::tool::ToolParserOutput,
+    ) -> vllm_parser::tool::Result<()> {
+        Ok(())
+    }
+
+    fn finish(&mut self) -> vllm_parser::tool::Result<vllm_parser::tool::ToolParserOutput> {
+        Ok(Default::default())
+    }
+
+    fn reset(&mut self) -> String {
+        String::new()
+    }
+}
+
+#[cfg(test)]
+impl vllm_parser::tool::CreateToolParser for TestParser {
+    fn create(_ctx: vllm_parser::tool::ToolParserContext<'_>) -> vllm_parser::tool::Result<Self> {
+        Ok(Self)
+    }
+}
+
+#[cfg(test)]
+impl vllm_parser::reasoning::ReasoningParser for TestParser {
+    fn push(
+        &mut self,
+        delta: vllm_tokenizer::DecodedText,
+    ) -> vllm_parser::reasoning::Result<vllm_parser::reasoning::ReasoningDelta> {
+        Ok(vllm_parser::reasoning::ReasoningDelta {
+            reasoning: None,
+            content: Some(delta),
+        })
+    }
+}
+
+#[cfg(test)]
+impl vllm_parser::reasoning::CreateReasoningParser for TestParser {
+    fn create(
+        _ctx: vllm_parser::reasoning::ReasoningParserContext,
+    ) -> vllm_parser::reasoning::Result<Self> {
+        Ok(Self)
+    }
+}
+
+#[cfg(test)]
+impl vllm_parser::unified::UnifiedParser for TestParser {
+    fn parse_into(
+        &mut self,
+        _delta: vllm_tokenizer::DecodedText,
+        _output: &mut vllm_parser::unified::UnifiedParserOutput,
+    ) -> vllm_parser::unified::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl vllm_parser::unified::CreateUnifiedParser for TestParser {
+    fn create(
+        _ctx: vllm_parser::unified::UnifiedParserContext<'_>,
+    ) -> vllm_parser::unified::Result<Self> {
+        Ok(Self)
+    }
+}
+
 /// A registry with one renderer and one parser of each kind under names no
 /// built-in uses, for tests that assert on the set of registered names.
 #[cfg(test)]
@@ -401,14 +474,10 @@ pub(crate) fn test_registry() -> ModelRegistry {
         .auto_by_model_type("test_model_type", "test_renderer");
     registry
         .tool_parsers
-        .register::<vllm_parser::tool::HermesToolParser>("test_tool")
+        .register::<TestParser>("test_tool")
         .alias("test_tool_alias", "test_tool");
-    registry
-        .reasoning_parsers
-        .register::<vllm_parser::reasoning::Qwen3ReasoningParser>("test_reasoning");
-    registry
-        .unified_parsers
-        .register::<vllm_parser::unified::Gemma4UnifiedParser>("test_unified");
+    registry.reasoning_parsers.register::<TestParser>("test_reasoning");
+    registry.unified_parsers.register::<TestParser>("test_unified");
     registry
 }
 
@@ -417,7 +486,7 @@ mod tests {
     use expect_test::expect;
     use itertools::Itertools as _;
 
-    use super::{ModelRegistry, Registry, TestChatRenderer, test_registry};
+    use super::{ModelRegistry, Registry, TestChatRenderer, TestParser, test_registry};
     use crate::multimodal::MmModality;
 
     #[test]
@@ -441,7 +510,7 @@ mod tests {
             .register::<TestChatRenderer>("test_renderer_v2");
         registry
             .tool_parsers
-            .register::<vllm_parser::tool::HermesToolParser>("test_tool_v2")
+            .register::<TestParser>("test_tool_v2")
             .alias("test_tool_v2", "test_tool")
             .alias("test_tool_chained", "test_tool_alias")
             .alias("test_tool_alias", "test_tool")

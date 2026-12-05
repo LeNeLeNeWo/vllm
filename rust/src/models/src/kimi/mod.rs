@@ -5,13 +5,23 @@
 //! reasoning parsers, and the Kimi tiktoken pattern.
 
 use vllm_chat::ModelRegistry;
-use vllm_parser::reasoning::{KimiK2ReasoningParser, KimiReasoningParser};
-use vllm_parser::tool::KimiK2ToolParser;
-use vllm_parser::unified::KimiK3UnifiedParser;
+use vllm_parser::reasoning::KimiK2ReasoningParser;
 
+use self::reasoning::kimi::KimiReasoningParser;
 use self::renderer::{KIMI_K31_MODEL_TYPE, KimiK3ChatRenderer};
+use self::tool::kimi_k2::KimiK2ToolParser;
+use self::unified::kimi_k3::KimiK3UnifiedParser;
 
+mod reasoning {
+    pub(super) mod kimi;
+}
 mod renderer;
+mod tool {
+    pub(super) mod kimi_k2;
+}
+mod unified {
+    pub(super) mod kimi_k3;
+}
 
 /// Kimi BPE pattern from `moonshotai/Kimi-K2-Instruct/tokenization_kimi.py`.
 pub(crate) const KIMI_BPE_PATTERN: &str = r"[\p{Han}]+|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]+[\p{Ll}\p{Lm}\p{Lo}\p{M}&&[^\p{Han}]]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
