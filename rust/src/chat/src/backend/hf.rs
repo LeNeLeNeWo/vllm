@@ -190,6 +190,7 @@ pub(super) async fn load_model_backends(
         model_id.to_string(),
         options.generation_config,
         &options.override_generation_config,
+        &registry.tokenizer,
     )?;
     let tokenizer = text_backend.tokenizer();
     // Rendering and parsing a chat need a tokenizer.

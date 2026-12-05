@@ -6,6 +6,8 @@
 
 use std::collections::HashMap;
 
+use vllm_tokenizer::{KIMI_BPE_PATTERN, QWEN_BPE_PATTERN, TokenizerRegistry};
+
 use crate::parser::reasoning::{self, ReasoningParserRegistry};
 use crate::parser::tool::{self, ToolParserRegistry};
 use crate::parser::unified::{self, UnifiedParserRegistry};
@@ -115,6 +117,7 @@ impl<C> Registry<C> {
 /// a fallback a caller gets by omission.
 #[derive(Clone)]
 pub struct ModelRegistry {
+    pub tokenizer: TokenizerRegistry,
     /// Renderers other than the built-in HF renderer, which serves every model
     /// no renderer is selected for.
     pub renderers: RendererRegistry,
@@ -125,13 +128,14 @@ pub struct ModelRegistry {
 
 impl ModelRegistry {
     /// The generic frontend with no model families: the HF renderer and the
-    /// `hf` parser, which read the checkpoint's chat and response templates;
-    /// `auto` never selects the parser.
+    /// `hf` parser, which read the checkpoint's chat and response templates
+    /// (`auto` never selects the parser), and `cl100k_base` for tiktoken.
     #[expect(clippy::new_without_default)]
     pub fn new() -> Self {
         let mut unified_parsers = UnifiedParserRegistry::default();
         unified_parsers.register::<unified::HfUnifiedParser>(unified::names::HF);
         Self {
+            tokenizer: TokenizerRegistry::default(),
             renderers: RendererRegistry::default(),
             tool_parsers: ToolParserRegistry::default(),
             reasoning_parsers: ReasoningParserRegistry::default(),
@@ -148,10 +152,28 @@ impl ModelRegistry {
 
 /// Register every model family built into `vllm-chat`.
 pub fn register_builtin_models(registry: &mut ModelRegistry) {
+    register_builtin_tokenizer(&mut registry.tokenizer);
     renderer::register_builtin(&mut registry.renderers);
     tool::register_builtin(&mut registry.tool_parsers);
     reasoning::register_builtin(&mut registry.reasoning_parsers);
     unified::register_builtin(&mut registry.unified_parsers);
+}
+
+/// Register the BPE patterns of the built-in models that ship bare `*.tiktoken`
+/// files.
+fn register_builtin_tokenizer(registry: &mut TokenizerRegistry) {
+    // Kimi; `deepseek_v3` is the model type of a third-party Kimi repackaging.
+    for model_type in [
+        "kimi",
+        "kimi_k2",
+        "kimi_k25",
+        "kimi_k3",
+        "kimi_k31",
+        "deepseek_v3",
+    ] {
+        registry.set_tiktoken_pattern(model_type, KIMI_BPE_PATTERN);
+    }
+    registry.set_tiktoken_pattern("qwen4_moe", QWEN_BPE_PATTERN);
 }
 
 /// The registry with the built-in model families, for tests.
@@ -186,7 +208,26 @@ pub(crate) fn test_registry() -> ModelRegistry {
 
 #[cfg(test)]
 mod tests {
-    use super::Registry;
+    use vllm_tokenizer::{CL100K_BASE_PATTERN, KIMI_BPE_PATTERN, QWEN_BPE_PATTERN};
+
+    use super::{Registry, builtin};
+
+    #[test]
+    fn builtin_tiktoken_patterns() {
+        let registry = builtin().tokenizer;
+        for model_type in ["kimi_k25", "kimi_k3", "kimi_k31", "deepseek_v3"] {
+            assert_eq!(
+                registry.tiktoken_pattern(Some(model_type)),
+                KIMI_BPE_PATTERN,
+                "{model_type}"
+            );
+        }
+        assert_eq!(
+            registry.tiktoken_pattern(Some("qwen4_moe")),
+            QWEN_BPE_PATTERN
+        );
+        assert_eq!(registry.tiktoken_pattern(Some("gpt2")), CL100K_BASE_PATTERN);
+    }
 
     #[test]
     fn auto_prefers_model_type_over_model_id() {

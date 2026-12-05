@@ -12,8 +12,8 @@ use serde_json::{Map, Value};
 use tracing::info;
 use vllm_engine_core_client::protocol::dtype::ModelDtype;
 use vllm_tokenizer::{
-    DynTokenizer, HuggingFaceTokenizer, TekkenTokenizer, TiktokenTokenizer, Tokenizer,
-    UnavailableTokenizer,
+    DynTokenizer, HuggingFaceTokenizer, TekkenTokenizer, TiktokenOptions, TiktokenTokenizer,
+    Tokenizer, TokenizerRegistry, UnavailableTokenizer,
 };
 
 use self::config::{GenerationConfig, load_generation_config, parse_sampling_defaults};
@@ -28,10 +28,22 @@ pub use self::overrides::HfOverrides;
 use crate::backend::{DefaultMaxTokens, GenerationConfigMode, SamplingHints, TextBackend};
 use crate::error::Result;
 
-fn load_tokenizer(tokenizer: &TokenizerSource) -> Result<DynTokenizer> {
+/// Load the tokenizer; a bare tiktoken file takes its split pattern and
+/// reserved-token range from the effective model config.
+fn load_tokenizer(
+    tokenizer: &TokenizerSource,
+    model_config: &ModelConfig,
+    registry: &TokenizerRegistry,
+) -> Result<DynTokenizer> {
     match tokenizer {
         TokenizerSource::HuggingFace(path) => Ok(Arc::new(HuggingFaceTokenizer::new(path)?)),
-        TokenizerSource::Tiktoken(path) => Ok(Arc::new(TiktokenTokenizer::new(path)?)),
+        TokenizerSource::Tiktoken(path) => Ok(Arc::new(TiktokenTokenizer::new(
+            path,
+            TiktokenOptions {
+                pattern: registry.tiktoken_pattern(model_config.model_type()),
+                vocab_size: Some(model_config.vocab_size()?),
+            },
+        )?)),
         TokenizerSource::Tekken(path) => Ok(Arc::new(TekkenTokenizer::new(path)?)),
     }
 }
@@ -58,12 +70,13 @@ impl HfTextBackend {
         model_id: String,
         generation_config_mode: GenerationConfigMode,
         override_generation_config: &Map<String, Value>,
+        tokenizer_registry: &TokenizerRegistry,
     ) -> Result<Self> {
         let tokenizer_config = load_tokenizer_config(files.tokenizer_config_path.as_deref())?;
         let model_config = load_model_config(files.config_path.as_deref())?;
         let model_vocab_size = model_config.vocab_size()? as usize;
         let tokenizer = match &files.tokenizer {
-            Some(tokenizer) => load_tokenizer(tokenizer)?,
+            Some(tokenizer) => load_tokenizer(tokenizer, &model_config, tokenizer_registry)?,
             None => Arc::new(UnavailableTokenizer::new(model_vocab_size)),
         };
         let generation_config = load_generation_config(files.generation_config_path.as_deref())?;
@@ -252,6 +265,50 @@ mod tests {
         }
     }
 
+    /// A bare tiktoken file takes its split pattern from the registry entry for
+    /// the effective `model_type` and its reserved range from the effective
+    /// `vocab_size`.
+    #[tokio::test]
+    async fn tiktoken_options_come_from_the_effective_model_config() {
+        let dir = tempfile::tempdir().unwrap();
+        // One token per byte; a single byte is two base64 digits and padding.
+        const BASE64: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let bpe: String = (0u8..=255)
+            .map(|byte| {
+                let high = BASE64[usize::from(byte >> 2)] as char;
+                let low = BASE64[usize::from((byte & 3) << 4)] as char;
+                format!("{high}{low}== {byte}\n")
+            })
+            .collect();
+        std::fs::write(dir.path().join("tiktoken.model"), bpe).unwrap();
+        // The padded `vocab_size` is not the tokenizer's: rows past
+        // `unpadded_vocab_size` are not tokens.
+        std::fs::write(
+            dir.path().join("config.json"),
+            r#"{"text_config": {"model_type": "test_bpe", "vocab_size": 300, "unpadded_vocab_size": 270}}"#,
+        )
+        .unwrap();
+        let files = ResolvedModelFiles::new(dir.path().to_str().unwrap(), None).await.unwrap();
+        let load = |registry: &vllm_tokenizer::TokenizerRegistry| {
+            HfTextBackend::from_resolved_model_files(
+                files.clone(),
+                "test-model".to_string(),
+                GenerationConfigMode::Auto,
+                &Default::default(),
+                registry,
+            )
+        };
+
+        let backend = load(&vllm_tokenizer::TokenizerRegistry::default()).unwrap();
+        assert_eq!(backend.tokenizer().vocab_size(), 270);
+
+        // An unparsable pattern registered for the model type proves it is used.
+        let mut registry = vllm_tokenizer::TokenizerRegistry::default();
+        registry.set_tiktoken_pattern("test_bpe", "(");
+        assert!(load(&registry).is_err());
+    }
+
     #[tokio::test]
     async fn skip_tokenizer_init_loads_a_model_without_tokenizer_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -292,6 +349,7 @@ mod tests {
             "test-model".to_string(),
             GenerationConfigMode::Auto,
             &Default::default(),
+            &vllm_tokenizer::TokenizerRegistry::default(),
         )
         .unwrap();
         assert!(!backend.has_tokenizer());
@@ -462,6 +520,7 @@ mod tests {
                 "test-model".to_string(),
                 mode,
                 &json_object(overrides),
+                &vllm_tokenizer::TokenizerRegistry::default(),
             )
             .and_then(|backend| backend.sampling_hints())
         };

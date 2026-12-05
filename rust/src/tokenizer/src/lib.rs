@@ -11,6 +11,7 @@ mod checkpoint_json;
 mod error;
 mod hf;
 mod incremental;
+mod registry;
 mod tekken;
 #[cfg(any(test, feature = "test-utils"))]
 pub mod test_utils;
@@ -21,8 +22,11 @@ pub use checkpoint_json::{CheckpointJsonError, parse_checkpoint_json};
 pub use error::{Result, TokenizerError};
 pub use hf::HuggingFaceTokenizer;
 pub use incremental::{DecodedText, IncrementalDecoder, TokenAnchor, TokenAttribution};
+pub use registry::TokenizerRegistry;
 pub use tekken::TekkenTokenizer;
-pub use tiktoken::TiktokenTokenizer;
+pub use tiktoken::{
+    CL100K_BASE_PATTERN, KIMI_BPE_PATTERN, QWEN_BPE_PATTERN, TiktokenOptions, TiktokenTokenizer,
+};
 pub use unavailable::UnavailableTokenizer;
 
 /// Which added-vocabulary entries an encode call matches in its input.

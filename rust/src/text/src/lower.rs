@@ -1050,6 +1050,7 @@ mod tests {
             model_id.to_string(),
             GenerationConfigMode::Auto,
             &Default::default(),
+            &vllm_tokenizer::TokenizerRegistry::default(),
         )
         .expect("load qwen tokenizer and generation config");
         let hints = backend.sampling_hints().expect("collect sampling hints");
