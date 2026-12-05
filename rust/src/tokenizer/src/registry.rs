@@ -10,14 +10,26 @@ use crate::tiktoken::CL100K_BASE_PATTERN;
 pub struct TokenizerRegistry {
     /// BPE split regex for bare `*.tiktoken` files, by config `model_type`.
     tiktoken_patterns: HashMap<String, String>,
+    /// Every model type whose pattern was set again, replacing the earlier
+    /// one, in registration order.
+    duplicate_tiktoken_patterns: Vec<String>,
 }
 
 impl TokenizerRegistry {
     /// Split a bare `*.tiktoken` file of a model whose config `model_type` is
     /// `model_type` with `pattern`.
     pub fn set_tiktoken_pattern(&mut self, model_type: &str, pattern: &str) -> &mut Self {
-        self.tiktoken_patterns.insert(model_type.to_string(), pattern.to_string());
+        let previous = self.tiktoken_patterns.insert(model_type.to_string(), pattern.to_string());
+        if previous.is_some() {
+            self.duplicate_tiktoken_patterns.push(model_type.to_string());
+        }
         self
+    }
+
+    /// Every model type whose pattern was set more than once, for the model
+    /// registry's validation.
+    pub fn duplicate_tiktoken_patterns(&self) -> impl Iterator<Item = &str> {
+        self.duplicate_tiktoken_patterns.iter().map(String::as_str)
     }
 
     /// The pattern registered for `model_type`, or `cl100k_base`'s.
