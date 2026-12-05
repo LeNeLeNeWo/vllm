@@ -1,44 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use vllm_tokenizer::{DecodedText, DynTokenizer};
-use xgrammar_structural_tag::format::Format;
-
-use crate::output_grammar::{self, OutputGrammarContext};
-
-use super::{
+use vllm_parser::output_grammar::{self, OutputGrammarContext};
+use vllm_parser::reasoning::{
     CreateReasoningParser, DelimitedReasoningParser, DelimitedReasoningParserBuilder,
     ReasoningDelta, ReasoningParser, ReasoningParserContext, Result,
 };
+use vllm_tokenizer::{DecodedText, DynTokenizer};
+use xgrammar_structural_tag::format::Format;
 
-/// Reasoning parser for DeepSeek V3 style outputs.
-pub struct DeepSeekV3ReasoningParser {
+/// Reasoning parser for Step3 models, which prefill a newline after the
+/// reasoning opener.
+pub struct Step3ReasoningParser {
     inner: DelimitedReasoningParser,
 }
 
-impl DeepSeekV3ReasoningParser {
-    /// Create a DeepSeek V3 parser backed by the shared delimited state machine.
+impl Step3ReasoningParser {
+    /// Create a Step3 parser backed by the shared delimited state machine.
     pub fn new(tokenizer: DynTokenizer) -> Result<Self> {
         Ok(Self {
             inner: DelimitedReasoningParserBuilder::new(tokenizer, "<think>", "</think>")
+                .with_after_start("\n")
                 .build()?,
         })
     }
 }
 
-impl CreateReasoningParser for DeepSeekV3ReasoningParser {
+impl CreateReasoningParser for Step3ReasoningParser {
     fn create(ctx: ReasoningParserContext) -> Result<Self> {
         Self::new(ctx.tokenizer)
     }
 }
 
-impl ReasoningParser for DeepSeekV3ReasoningParser {
+impl ReasoningParser for Step3ReasoningParser {
     fn initialize(&mut self, prompt_token_ids: &[u32]) -> Result<()> {
         self.inner.initialize(prompt_token_ids)
-    }
-
-    fn preserve_special_tokens(&self) -> bool {
-        self.inner.preserve_special_tokens()
     }
 
     fn wrap_visible_format(
