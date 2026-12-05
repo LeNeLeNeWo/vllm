@@ -13,7 +13,7 @@ use winnow::token::{literal, rest, take_until, take_while};
 use super::utils::{JsonObjectScanState, parse_buffered_event, safe_text_len, take_json_object};
 use super::{
     CreateToolParser, Result, ToolCallDelta, ToolParser, ToolParserContext, ToolParserError,
-    ToolParserOutput,
+    ToolParserOutput, parsing_failed,
 };
 use crate::tool::{StructuralTagBuilder, Tool};
 

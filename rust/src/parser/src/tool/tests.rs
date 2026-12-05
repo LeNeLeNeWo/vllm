@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use std::sync::Arc;
+use vllm_tokenizer::DecodedText;
 
-use vllm_tokenizer::test_utils::TestTokenizer;
-use vllm_tokenizer::{DecodedText, DynTokenizer};
-
-use super::{
-    CreateToolParser, Result, ToolCallDelta, ToolParser, ToolParserContext, ToolParserEvent,
-    ToolParserOutput,
-};
+use super::{Result, ToolCallDelta, ToolParser, ToolParserEvent, ToolParserOutput};
 use crate::tool::ToolParserTestExt as _;
 
 struct DefaultParser;
@@ -163,46 +157,4 @@ fn default_parse_complete_delegates_through_parse_chunk_and_finish() {
             },
         ]
     );
-}
-
-pub(super) fn assert_tool_framing_preserves_body_whitespace<P: CreateToolParser>(
-    framing: &str,
-    call: &str,
-) {
-    assert_tool_framing_preserves_body_whitespace_with::<P>(TestTokenizer::new(), framing, call);
-}
-
-/// [`assert_tool_framing_preserves_body_whitespace`] for a parser that resolves
-/// marker tokens from `tokenizer`, fed attributed output.
-pub(super) fn assert_tool_framing_preserves_body_whitespace_with<P: CreateToolParser>(
-    tokenizer: TestTokenizer,
-    framing: &str,
-    call: &str,
-) {
-    use super::test_utils::{collect_attributed_stream, test_tools};
-
-    let tokenizer: DynTokenizer = Arc::new(tokenizer);
-    let collect_stream = |parser: &mut dyn ToolParser, chunks: &[&str]| {
-        collect_attributed_stream(parser, tokenizer.as_ref(), chunks)
-    };
-    let body = "  before\n";
-    let wire = format!("{body}{framing}{call}");
-    for split in wire.char_indices().map(|(i, _)| i).chain(std::iter::once(wire.len())) {
-        let mut parser = P::create(ToolParserContext {
-            tools: &test_tools(),
-            tokenizer: tokenizer.clone(),
-        })
-        .unwrap();
-        let output = collect_stream(&mut parser, &[&wire[..split], &wire[split..]]);
-        assert_eq!(output.normal_text(), body, "split {split}");
-        assert_eq!(output.calls().len(), 1, "split {split}");
-        assert_eq!(output.calls()[0].name.as_deref(), Some("get_weather"));
-    }
-    let plain = "  no tool\n\n<to";
-    let mut parser = P::create(ToolParserContext {
-        tools: &test_tools(),
-        tokenizer: tokenizer.clone(),
-    })
-    .unwrap();
-    assert_eq!(collect_stream(&mut parser, &[plain]).normal_text(), plain);
 }

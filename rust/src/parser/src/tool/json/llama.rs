@@ -15,7 +15,7 @@ use super::{
 use crate::tool::utils::{JsonObjectScanState, parse_buffered_event};
 use crate::tool::{
     CreateToolParser, Result, StructuralTagBuilder, Tool, ToolCallDelta, ToolParser,
-    ToolParserContext, ToolParserError, ToolParserOutput,
+    ToolParserContext, ToolParserError, ToolParserOutput, parsing_failed,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

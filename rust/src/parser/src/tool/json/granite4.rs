@@ -18,7 +18,7 @@ use crate::tool::utils::{
 };
 use crate::tool::{
     CreateToolParser, Result, Tool, ToolCallDelta, ToolParser, ToolParserContext, ToolParserError,
-    ToolParserOutput,
+    ToolParserOutput, parsing_failed,
 };
 
 const TOOL_CALL_START: &str = "<tool_call>";

@@ -167,10 +167,8 @@ mod tests {
     use xgrammar_structural_tag::format::{Format, TagBoundary};
 
     use super::CombinedParser;
-    use crate::output_grammar::{
-        BuiltOutputGrammar, GrammarCoverage, OutputGrammarContext,
-        full_format_from_builder_for_test,
-    };
+    use crate::output_grammar::test_utils::full_format_from_builder;
+    use crate::output_grammar::{BuiltOutputGrammar, GrammarCoverage, OutputGrammarContext};
     use crate::reasoning::{
         CreateReasoningParser, DeepSeekR1ReasoningParser, DeepSeekV3ReasoningParser,
         Glm45ReasoningParser, Glm47ReasoningParser, KimiK2ReasoningParser,
@@ -247,13 +245,10 @@ mod tests {
                     tokenizer: Arc::new(tokenizer()),
                 })
                 .unwrap();
-                let expected = full_format_from_builder_for_test(
-                    tool.structural_tag_builder().unwrap(),
-                    &ctx,
-                    mode,
-                )
-                .unwrap()
-                .unwrap();
+                let expected =
+                    full_format_from_builder(tool.structural_tag_builder().unwrap(), &ctx, mode)
+                        .unwrap()
+                        .unwrap();
                 let reasoning = R::create(ReasoningParserContext {
                     tokenizer: Arc::new(tokenizer()) as DynTokenizer,
                 })

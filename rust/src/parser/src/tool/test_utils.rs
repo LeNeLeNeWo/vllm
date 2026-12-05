@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
-use serde_json::json;
-use vllm_tokenizer::DecodedText;
-#[cfg(test)]
-use vllm_tokenizer::{DynTokenizer, Tokenizer};
+//! Helpers for testing tool parsers.
 
-#[cfg(test)]
-use super::{CreateToolParser, Result, ToolParserContext};
-use super::{ToolParser, ToolParserOutput};
+use std::sync::Arc;
+
+use serde_json::json;
+use vllm_tokenizer::test_utils::TestTokenizer;
+use vllm_tokenizer::{DecodedText, DynTokenizer, Tokenizer};
+
+use super::{CreateToolParser, ToolParser, ToolParserContext, ToolParserOutput};
 use crate::tool::Tool;
 
 /// Build a reusable set of function tools for parser unit tests.
@@ -98,14 +99,13 @@ pub fn test_tools() -> Vec<Tool> {
 #[cfg(test)]
 pub fn create_boxed<P: CreateToolParser>(
     ctx: ToolParserContext<'_>,
-) -> Result<Box<dyn ToolParser>> {
+) -> super::Result<Box<dyn ToolParser>> {
     Ok(Box::new(P::create(ctx)?))
 }
 
 /// A tokenizer for parsers that do not resolve any tokens.
-#[cfg(test)]
 pub fn test_tokenizer() -> DynTokenizer {
-    std::sync::Arc::new(vllm_tokenizer::test_utils::TestTokenizer::new())
+    Arc::new(TestTokenizer::new())
 }
 
 /// Push chunks through a streaming parser and coalesce its tool-call deltas.
@@ -122,7 +122,6 @@ pub fn collect_stream<T: ToolParser + ?Sized>(parser: &mut T, chunks: &[&str]) -
 
 /// Run token IDs through the real incremental decoder to obtain attributed
 /// output, as the frontend does.
-#[cfg(test)]
 pub fn decode_ids(tokenizer: &dyn Tokenizer, ids: &[u32]) -> DecodedText {
     let mut decoder = tokenizer.create_decode_stream(&[], false, 0);
     for &id in ids {
@@ -139,7 +138,6 @@ pub fn decode_ids(tokenizer: &dyn Tokenizer, ids: &[u32]) -> DecodedText {
 /// across chunks keeps its token anchor.
 ///
 /// Panics if there are any parsing errors along the way.
-#[cfg(test)]
 pub fn collect_attributed_stream<T: ToolParser + ?Sized>(
     parser: &mut T,
     tokenizer: &dyn Tokenizer,
@@ -178,4 +176,47 @@ pub fn split_by_chars(text: &str, chunk_chars: usize) -> Vec<&str> {
     }
 
     chunks
+}
+
+/// Assert that `P` consumes the template `framing` before `call` together with
+/// the call, keeps the whitespace of the text before it, at every split of the
+/// wire, and leaves text that only starts like a call as text.
+pub fn assert_tool_framing_preserves_body_whitespace<P: CreateToolParser>(
+    framing: &str,
+    call: &str,
+) {
+    assert_tool_framing_preserves_body_whitespace_with::<P>(TestTokenizer::new(), framing, call);
+}
+
+/// [`assert_tool_framing_preserves_body_whitespace`] for a parser that resolves
+/// marker tokens from `tokenizer`, fed attributed output.
+pub fn assert_tool_framing_preserves_body_whitespace_with<P: CreateToolParser>(
+    tokenizer: TestTokenizer,
+    framing: &str,
+    call: &str,
+) {
+    let tokenizer: DynTokenizer = Arc::new(tokenizer);
+    let collect_stream = |parser: &mut dyn ToolParser, chunks: &[&str]| {
+        collect_attributed_stream(parser, tokenizer.as_ref(), chunks)
+    };
+    let body = "  before\n";
+    let wire = format!("{body}{framing}{call}");
+    for split in wire.char_indices().map(|(i, _)| i).chain(std::iter::once(wire.len())) {
+        let mut parser = P::create(ToolParserContext {
+            tools: &test_tools(),
+            tokenizer: tokenizer.clone(),
+        })
+        .unwrap();
+        let output = collect_stream(&mut parser, &[&wire[..split], &wire[split..]]);
+        assert_eq!(output.normal_text(), body, "split {split}");
+        assert_eq!(output.calls().len(), 1, "split {split}");
+        assert_eq!(output.calls()[0].name.as_deref(), Some("get_weather"));
+    }
+    let plain = "  no tool\n\n<to";
+    let mut parser = P::create(ToolParserContext {
+        tools: &test_tools(),
+        tokenizer: tokenizer.clone(),
+    })
+    .unwrap();
+    assert_eq!(collect_stream(&mut parser, &[plain]).normal_text(), plain);
 }
