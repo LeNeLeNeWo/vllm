@@ -26,6 +26,12 @@ impl TokenizerRegistry {
         self
     }
 
+    /// The registered patterns by model type, in no particular order.
+    pub fn tiktoken_patterns(&self) -> impl Iterator<Item = (&str, &str)> {
+        (self.tiktoken_patterns.iter())
+            .map(|(model_type, pattern)| (model_type.as_str(), pattern.as_str()))
+    }
+
     /// Every model type whose pattern was set more than once, for the model
     /// registry's validation.
     pub fn duplicate_tiktoken_patterns(&self) -> impl Iterator<Item = &str> {
